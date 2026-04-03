@@ -7,9 +7,24 @@ import userRouter from './routes/user.routes.js';
 import recordRouter from './routes/financialRecord.routes.js';
 import dashboardRouter from './routes/dashboard.routes.js';
 import healthRouter from './routes/health.routes.js';
+import cors from 'cors'
 
 const app = express();
 
+const allowedOrigins = process.env.CLIENT_URLS.split(',');
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+}));
 app.use(express.json());
 app.use(cookieParser());
 
