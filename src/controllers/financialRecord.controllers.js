@@ -69,6 +69,7 @@ export const getRecords = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('Error in getRecords: ', error);
     return res
       .status(500)
       .json({ success: false, message: 'Internal server error' });
@@ -107,7 +108,7 @@ export const updateRecord = async (req, res) => {
     const record = await FinancialRecord.findOneAndUpdate(
       { _id: req.params.id, isDeleted: false },
       updates,
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).select('-__v');
 
     if (!record)
@@ -133,7 +134,7 @@ export const deleteRecord = async (req, res) => {
     const record = await FinancialRecord.findOneAndUpdate(
       { _id: req.params.id, isDeleted: false },
       { isDeleted: true },
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     if (!record)

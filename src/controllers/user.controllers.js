@@ -45,6 +45,11 @@ export const getUserById = async (req, res) => {
         .json({ success: false, message: 'User not found' });
     return res.status(200).json({ success: true, data: user });
   } catch (error) {
+    if (error.name === 'CastError') {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid user ID format' });
+    }
     return res
       .status(500)
       .json({ success: false, message: 'Internal server error' });
@@ -67,7 +72,7 @@ export const updateUserRole = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { role },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).select('-__v');
 
     if (!user)
@@ -102,7 +107,7 @@ export const updateUserStatus = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { isActive },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).select('-__v');
 
     if (!user)
