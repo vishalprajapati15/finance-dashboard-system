@@ -6,6 +6,7 @@ import transactionRouter from './routes/transaction.routes.js';
 import userRouter from './routes/user.routes.js';
 import recordRouter from './routes/financialRecord.routes.js';
 import dashboardRouter from './routes/dashboard.routes.js';
+import healthRouter from './routes/health.routes.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use('/api/transactions', transactionRouter);
 app.use('/api/users', userRouter);
 app.use('/api/records', recordRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/health', healthRouter);
 
 // 404 handler
 app.use((req, res) => {
