@@ -42,7 +42,6 @@ export const userRegisterController = async (req, res) => {
       },
     });
 
-    // Fire and forget
     sendRegistrationEmail(newUser.email, newUser.name).catch(console.error);
   } catch (error) {
     console.error('Error during registration: ', error);

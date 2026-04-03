@@ -16,7 +16,7 @@ const tokenBlackListSchema = new mongoose.Schema(
 tokenBlackListSchema.index(
   { createdAt: 1 },
   { expireAfterSeconds: 60 * 60 * 24 * 4 },
-); //expire documents after 24 hours
+);
 
 const TokenBlackList =
   mongoose.models.TokenBlackList ||
