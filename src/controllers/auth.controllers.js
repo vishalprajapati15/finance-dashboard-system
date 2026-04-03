@@ -16,7 +16,7 @@ const setTokenCookie = (res, token) => {
 
 export const userRegisterController = async (req, res) => {
   try {
-    const { email, name, password } = req.body; // already Zod-validated
+    const { email, name, password } = req.body;
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -45,6 +45,7 @@ export const userRegisterController = async (req, res) => {
     // Fire and forget
     sendRegistrationEmail(newUser.email, newUser.name).catch(console.error);
   } catch (error) {
+    console.error('Error during registration: ', error);
     return res
       .status(500)
       .json({ success: false, message: 'Internal server error' });
