@@ -1,20 +1,21 @@
 # Finance Dashboard Backend
 
-A Node.js + Express + MongoDB backend for a finance dashboard system with role-based access control, financial record management, and dashboard analytics.
+A Node.js + Express + MongoDB backend for a finance dashboard system with role-based access control, financial record management, internal bank account ledger-based calculations, and dashboard analytics.
 
 ---
 
 ## Tech Stack
 
-| Layer            | Technology                          |
-| ---------------- | ----------------------------------- |
-| Runtime          | Node.js (ESM modules)               |
-| Framework        | Express.js v5                       |
-| Database         | MongoDB via Mongoose                |
-| Auth             | JWT (cookie + Authorization header) |
-| Validation       | Zod                                 |
-| Password hashing | bcryptjs                            |
-| Email            | Resend                              |
+| Layer            | Technology                                |
+| ---------------- | ----------------------------------------- |
+| Runtime          | Node.js (ESM modules)                     |
+| Framework        | Express.js v5                             |
+| Database         | MongoDB via Mongoose (v9)                 |
+| Auth             | JWT (cookie + Authorization header)       |
+| Validation       | Zod                                       |
+| Password hashing | bcryptjs                                  |
+| Email            | Resend                                    |
+| Security         | CORS, Content-Type enforcement middleware |
 
 ---
 
@@ -31,12 +32,13 @@ npm install
 Create a `.env` file in the project root:
 
 ```env
-PORT=3000
+PORT=3001
 MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net
 JWT_SECRET=your_super_secret_key
 NODE_ENV=development
 RESEND_API_KEY=re_xxxxxxxxxxxx
 FROM_EMAIL=noreply@yourdomain.com
+CORS_ORIGIN=http://localhost:5173 # Use comma-separated list for multiple origins
 ```
 
 ### 3. Run
@@ -65,18 +67,21 @@ Default role for new registrations is `viewer`. An admin must manually promote u
 
 ## API Reference
 
-### Auth — `/api/auth`
+> **Note:** All incoming non-GET requests holding bodies (POST, PUT, PATCH) strictly require the `Content-Type: application/json` header, otherwise the API returns a `415 Unsupported Media Type` rejection.
 
+### Health — `/api/health`
+| Method | Endpoint | Access | Description               |
+| ------ | -------- | ------ | ------------------------- |
+| GET    | `/`      | Public | Uptime and Database state |
+
+### Auth — `/api/auth`
 | Method | Endpoint    | Access | Body                        |
 | ------ | ----------- | ------ | --------------------------- |
 | POST   | `/register` | Public | `{ email, name, password }` |
 | POST   | `/login`    | Public | `{ email, password }`       |
 | POST   | `/logout`   | Public | —                           |
 
----
-
 ### Users — `/api/users`
-
 | Method | Endpoint      | Access            | Description                |
 | ------ | ------------- | ----------------- | -------------------------- |
 | GET    | `/me`         | Any authenticated | Get own profile            |
@@ -85,24 +90,7 @@ Default role for new registrations is `viewer`. An admin must manually promote u
 | PATCH  | `/:id/role`   | Admin             | Update user role           |
 | PATCH  | `/:id/status` | Admin             | Activate / deactivate user |
 
-**Update role body:**
-
-```json
-{ "role": "analyst" }
-```
-
-**Update status body:**
-
-```json
-{ "isActive": false }
-```
-
-**List users query params:** `?role=analyst&isActive=true&page=1&limit=20`
-
----
-
 ### Financial Records — `/api/records`
-
 | Method | Endpoint | Access                 | Description                        |
 | ------ | -------- | ---------------------- | ---------------------------------- |
 | GET    | `/`      | Viewer, Analyst, Admin | List records (filtered, paginated) |
@@ -111,26 +99,8 @@ Default role for new registrations is `viewer`. An admin must manually promote u
 | PATCH  | `/:id`   | Admin                  | Update record                      |
 | DELETE | `/:id`   | Admin                  | Soft-delete record                 |
 
-**Create / Update body:**
-
-```json
-{
-  "amount": 5000,
-  "type": "income",
-  "category": "salary",
-  "date": "2026-04-01T00:00:00.000Z",
-  "notes": "April salary"
-}
-```
-
-**Valid categories:** `salary`, `freelance`, `investment`, `business`, `food`, `transport`, `utilities`, `healthcare`, `education`, `entertainment`, `shopping`, `rent`, `taxes`, `insurance`, `other`
-
-**Filter query params:** `?type=income&category=salary&startDate=2026-01-01T00:00:00.000Z&endDate=2026-04-01T00:00:00.000Z&page=1&limit=20`
-
----
 
 ### Dashboard — `/api/dashboard`
-
 > Requires `analyst` or `admin` role.
 
 | Method | Endpoint              | Description                                                           |
@@ -139,28 +109,18 @@ Default role for new registrations is `viewer`. An admin must manually promote u
 | GET    | `/trends`             | Monthly or weekly income/expense trends                               |
 | GET    | `/category-breakdown` | Spending breakdown by category                                        |
 
-**Summary query params:** `?startDate=2026-01-01T00:00:00.000Z&endDate=2026-04-01T00:00:00.000Z`
-
-**Trends query params:** `?year=2026&period=monthly` (period: `monthly` or `weekly`)
-
-**Category breakdown query params:** `?type=expense&startDate=...&endDate=...`
-
----
-
 ### Accounts — `/api/accounts`
-
-Inherited from original banking backend. Account creation and management. Uses ledger-based balance calculation.
+Inherited from original banking backend. Complete account creation, retrieval, and dynamic verification of bounds using an immutable core ledger context.
 
 ### Transactions — `/api/transactions`
-
-Inherited from original banking backend. Transfer funds between accounts with idempotency key support and MongoDB session-based atomicity.
+Inherited from original banking backend. Implements atomic two-phase real-time fund transfers between internal accounts, shielded by MongoDB Session (`Mongoose Session`). Handled strictly via Idempotent Keys to avert duplicate request charges.
 
 ---
 
-## Validation
+## Validation & Error Handling
 
-All inputs are validated with **Zod** before reaching controllers. Validation errors return:
-
+All inputs are meticulously validated sequentially with **Zod**, guarding inputs before they reach any controllers.
+Example Validation error returns:
 ```json
 {
   "success": false,
@@ -172,19 +132,7 @@ All inputs are validated with **Zod** before reaching controllers. Validation er
 }
 ```
 
----
-
-## Error Response Format
-
-All errors follow a consistent shape:
-
-```json
-{
-  "success": false,
-  "message": "Human-readable error description"
-}
-```
-
+**Common HTTP Error Map:**
 | Status | Meaning                             |
 | ------ | ----------------------------------- |
 | 400    | Bad request / validation error      |
@@ -192,49 +140,19 @@ All errors follow a consistent shape:
 | 403    | Authenticated but insufficient role |
 | 404    | Resource not found                  |
 | 409    | Conflict (e.g. duplicate email)     |
+| 415    | Unsupported Media Type (JSON strictly required) |
 | 500    | Internal server error               |
+
 
 ---
 
 ## Data Models
 
-### User
-
-```
-email, name, password (hashed), role (viewer|analyst|admin), isActive, systemUser, timestamps
-```
-
-### FinancialRecord
-
-```
-user (ref), amount, type (income|expense), category, date, notes, isDeleted (soft delete), timestamps
-```
-
-### Account
-
-```
-user (ref), status (ACTIVE|FROZEN|CLOSED), currency, timestamps
-```
-
-### Transaction
-
-```
-fromAccount, toAccount, amount, status (PENDING|COMPLETED|FAILED|REVERSED), idempotencyKey, timestamps
-```
-
-### Ledger
-
-```
-account (ref), type (DEBIT|CREDIT), amount, transaction (ref), timestamps
-```
+**User:** `email, name, password (hashed), role (viewer|analyst|admin), isActive, systemUser, timestamps`  
+**FinancialRecord:** `user (ref), amount, type (income|expense), category, date, notes, isDeleted (soft delete), timestamps`  
+**Account:** `user (ref), status (ACTIVE|FROZEN|CLOSED), currency, timestamps`  
+**Transaction:** `fromAccount, toAccount, amount, status (PENDING|COMPLETED|FAILED|REVERSED), idempotencyKey, timestamps`  
+**Ledger:** `account (ref), type (DEBIT|CREDIT), amount, transaction (ref), timestamps (immutable)`
 
 ---
 
-## Assumptions & Tradeoffs
-
-- **Soft deletes** on `FinancialRecord` — records are flagged `isDeleted: true` rather than removed, preserving data integrity for dashboard aggregations.
-- **Ledger-based balance** from the original banking system is kept intact. The new `FinancialRecord` model is separate — it represents income/expense tracking entries, not bank transfers.
-- **Role is set to `viewer` by default** at registration. This is intentional; an admin should explicitly promote users.
-- **Zod replaces manual field checks** throughout. All coercion (e.g. string → number for pagination params) happens in validators, keeping controllers clean.
-- **Dashboard queries are not user-scoped** — they aggregate all records. This matches the finance dashboard scenario where analysts view org-wide data.
-- **Pagination** defaults to `page=1, limit=20` and is applied on all list endpoints.
